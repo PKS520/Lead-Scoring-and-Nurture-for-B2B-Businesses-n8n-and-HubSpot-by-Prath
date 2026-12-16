@@ -1,0 +1,971 @@
+{
+  "name": "2 Nurture Emails",
+  "active": false,
+  "nodes": [
+    {
+      "id": "13bad96c-4f9e-4f32-9fb2-67d5cad65638",
+      "name": "Daily at 9am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "146cd294-997b-4b73-a56d-7102e631d61c",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a3cb5832-a568-4b86-8b1d-8dbedb8764e4",
+              "name": "fromName",
+              "value": "Aisha at Sample Rota Co",
+              "type": "string"
+            },
+            {
+              "id": "dc9fc0cc-3514-4452-9438-34bb80358c31",
+              "name": "fromEmail",
+              "value": "hello@example.co.uk",
+              "type": "string"
+            },
+            {
+              "id": "dcd815bd-4025-4435-b156-40d7afc684ea",
+              "name": "replyTo",
+              "value": "hello@example.co.uk",
+              "type": "string"
+            },
+            {
+              "id": "c082e537-c739-41da-942d-f215ff1b4326",
+              "name": "postalAddress",
+              "value": "Sample Rota Co Ltd, 1 Example Street, Leeds LS1 1AA",
+              "type": "string"
+            },
+            {
+              "id": "0b6b50d7-7cad-49cb-9b27-5b251fec1076",
+              "name": "privacyUrl",
+              "value": "https://example.co.uk/privacy",
+              "type": "string"
+            },
+            {
+              "id": "d0671784-d77e-466a-a670-73d318302bff",
+              "name": "bookDemoUrl",
+              "value": "https://example.co.uk/demo",
+              "type": "string"
+            },
+            {
+              "id": "ec35e9e2-b47e-468e-a257-630c9aab0756",
+              "name": "unsubscribeBaseUrl",
+              "value": "https://YOUR-N8N-HOST/webhook/nurture-unsubscribe",
+              "type": "string"
+            },
+            {
+              "id": "353ec5d8-17c3-43b4-8a5a-a1eb36a15fba",
+              "name": "nurtureGapsDays",
+              "value": "[1,4,5,7]",
+              "type": "string"
+            },
+            {
+              "id": "b3093206-8ce1-46ce-9bbe-2a3a152bba19",
+              "name": "maxPerRun",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "bd7d11f3-ed2d-4580-8f17-214176007b47",
+              "name": "sendWeekdaysOnly",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "3867cfd8-0f91-4d3f-accb-756c88a36b1b",
+              "name": "stopOnLifecycle",
+              "value": "[\"salesqualifiedlead\",\"opportunity\",\"customer\"]",
+              "type": "string"
+            },
+            {
+              "id": "01a6d0e9-a149-4550-9732-ecef35c2e6fd",
+              "name": "todayEndMs",
+              "value": "={{ $now.setZone('Europe/London').endOf('day').toMillis() }}",
+              "type": "number"
+            },
+            {
+              "id": "7c1f3b0e-5a2d-4e8b-9c61-2f4d8a1b3e70",
+              "name": "guideUrl",
+              "value": "https://example.co.uk/rota-guide",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "5b4302e8-4d2b-4d0b-b78b-3d378b40a317",
+      "name": "Find Due Contacts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [ { filters: [ { propertyName: 'nurture_next_date', operator: 'LTE', value: String($('Settings').first().json.todayEndMs) }, { propertyName: 'nurture_step', operator: 'GTE', value: '1' }, { propertyName: 'nurture_step', operator: 'LTE', value: '4' } ] } ], properties: [\"email\",\"firstname\",\"company\",\"lead_tier\",\"score_override\",\"email_permission\",\"nurture_step\",\"nurture_status\",\"nurture_last_sent\",\"sales_feedback\",\"unsubscribe_token\",\"lifecyclestage\",\"hs_sales_email_last_replied\"], sorts: [ { propertyName: 'nurture_next_date', direction: 'ASCENDING' } ], limit: 100 }) }}",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "body",
+                    "name": "after",
+                    "value": "={{ $response.body.paging?.next?.after }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.paging }}",
+              "limitPagesFetched": true,
+              "maxRequests": 5
+            }
+          }
+        }
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_HUBSPOT_CREDENTIAL",
+          "name": "HubSpot account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f479358e-5ea7-44b4-8539-06ffc328f034",
+      "name": "Split Contacts",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      }
+    },
+    {
+      "id": "750b0f8b-eb1c-40f1-b56e-99c58e39e2d0",
+      "name": "Loop Over Contacts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "650a5721-a34b-47f7-b67d-bbeb44efc597",
+      "name": "Check Contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Check Contact. Expects: one HubSpot v3 search result {id, properties}, Settings node.\n// Returns: { email, first_name, company, nurture_step, action: send|stop|skip, stop_reason, hubspot_id, unsubscribe_token }\nconst S = $('Settings').first().json;\nconst item = $input.first().json || {};\nconst p = item.properties || item.fields || item; // HubSpot nests fields, Airtable does not\nconst str = (v) => (v === null || v === undefined ? '' : String(v).trim());\nconst list = (v) => {\n  if (Array.isArray(v)) return v.map((x) => str(x).toLowerCase()).filter(Boolean);\n  return str(v).replace(/[\\[\\]\"']/g, '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);\n};\nconst bool = (v) => v === true || ['true', '1', 'yes'].includes(str(v).toLowerCase());\nconst toMs = (v) => {\n  const s = str(v);\n  if (!s) return null;\n  const n = /^\\d+$/.test(s) ? Number(s) : Date.parse(s);\n  return Number.isFinite(n) ? n : null;\n};\n\nconst now = (typeof $now !== 'undefined' && $now ? $now : DateTime.now()).setZone('Europe/London');\nconst step = parseInt(str(p.nurture_step), 10);\nconst status = str(p.nurture_status).toLowerCase();\nconst permission = str(p.email_permission).toLowerCase();\nconst override = str(p.score_override).toLowerCase();\nconst tier = str(p.lead_tier).toLowerCase();\nconst stopStages = list(S.stopOnLifecycle);\n\nconst out = {\n  email: str(p.email).toLowerCase(),\n  first_name: str(p.firstname),\n  company: str(p.company),\n  nurture_step: Number.isFinite(step) ? step : 0,\n  action: 'skip',\n  stop_reason: '',\n  hubspot_id: str(item.id),\n  unsubscribe_token: str(p.unsubscribe_token),\n};\nconst stop = (reason) => { out.action = 'stop'; out.stop_reason = reason; return [{ json: out }]; };\n\n// Weekend with weekdays only: send nothing, leave everyone as they are.\nif (bool(S.sendWeekdaysOnly) && now.weekday >= 6) return [{ json: out }];\n\nconst inRange = out.nurture_step >= 1 && out.nurture_step <= 4;\nif ((status && status !== 'active') || (!status && !inRange)) return stop(status || 'none'); // 1\nif (permission === 'unsubscribed') return stop('unsubscribed'); // 2\nif (permission === 'needs_consent') return stop('none'); // 3\nconst effective = override && override !== 'exclude' ? override : (override === 'exclude' ? 'excluded' : tier);\nif (effective === 'hot') return stop('stopped_hot'); // 4\nif (effective === 'excluded') return stop('excluded'); // 5\nconst replied = toMs(p.last_replied ?? p.hs_sales_email_last_replied);\nconst lastSent = toMs(p.nurture_last_sent);\nif (replied !== null && (lastSent === null || replied > lastSent)) return stop('stopped_replied'); // 6\nif (stopStages.includes(str(p.lifecyclestage).toLowerCase()) || str(p.sales_feedback)) return stop('stopped_sales'); // 7\nif (!inRange) return [{ json: out }]; // 8: skip\nif (!out.email || !out.unsubscribe_token) return stop('none'); // never mail without a working unsubscribe link\nout.action = 'send'; // 9\nreturn [{ json: out }];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "8d4cec99-c974-4373-ad7b-5d0234b38b31",
+      "name": "What To Do?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "395a93f7-17ab-4b18-b53b-4f13e1c75073",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "send",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "send"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d27b8a49-639b-48b5-a488-4ce11dc54d58",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "stop",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stop"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "12f0bf62-7b92-4318-b108-4bebd1b6e2e7",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "skip",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "skip"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e304a3d6-f7a5-4274-9f9d-9adeb960bd4b",
+      "name": "Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        180
+      ],
+      "parameters": {
+        "jsCode": "// Build Email. Expects: output of Check Contact (action send), Settings node.\n// Returns the contact plus: subject, text_body, html_body, to, unsubscribe_url, next_step, next_date (ms string, \"\" clears), new_status.\nconst S = $('Settings').first().json;\nconst c = $input.first().json;\nconst str = (v) => (v === null || v === undefined ? '' : String(v).trim());\nconst esc = (v) => str(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst gaps = (Array.isArray(S.nurtureGapsDays) ? S.nurtureGapsDays : str(S.nurtureGapsDays).replace(/[\\[\\]\"' ]/g, '').split(','))\n  .map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x));\nconst weekdaysOnly = S.sendWeekdaysOnly === true || ['true', '1', 'yes'].includes(str(S.sendWeekdaysOnly).toLowerCase());\n\nconst step = parseInt(c.nurture_step, 10);\nconst fromName = str(S.fromName) || 'The team';\nconst name = str(c.first_name) || 'there';\nconst company = str(c.company);\nconst bookUrl = str(S.bookDemoUrl);\nconst privacyUrl = str(S.privacyUrl);\nconst guideUrl = str(S.guideUrl) || (privacyUrl.replace(/^(https?:\\/\\/[^\\/]+).*$/, '$1') + '/guide');\nconst unsubUrl = str(S.unsubscribeBaseUrl) + '?email=' + encodeURIComponent(c.email) + '&token=' + encodeURIComponent(c.unsubscribe_token);\n\n// Each email is a list of blocks: p = paragraph, ul = bullet list, link = {text, url}, note = placeholder box.\nconst emails = {\n  1: {\n    subject: 'Your rota guide, and one check worth doing today',\n    blocks: [\n      { p: `Hello ${name},` },\n      { p: 'Thanks for downloading our rota guide. I hope it is useful. If you have not opened it yet, it is still there when you have a quiet ten minutes.' },\n      { p: 'Here is one check that is worth doing today, and it takes about as long as a cup of tea. Pick one of your homes and look at last month.' },\n      { ul: ['Add up the hours you planned on the rota.', 'Add up the hours people actually worked.', 'Count how many times the rota changed after it was published.'] },\n      { p: 'The gap between the first two numbers, and the size of the third, tell you how much of your manager\\'s time goes on patching the rota rather than planning it. Most homes are surprised by the answer.' },\n      { p: 'There is nothing to buy here. If you want the guide again, it is here:' },\n      { link: { text: 'Open the rota guide', url: guideUrl } },\n    ],\n  },\n  2: {\n    subject: 'What a week of shift changes really costs a care home',\n    blocks: [\n      { p: `Hello ${name},` },\n      { p: 'Ask any home manager about a typical week and the same things come up.' },\n      { ul: ['A care assistant rings in sick at 6am and someone spends the next hour on the phone finding cover.', 'Agency staff are booked at short notice, which costs more than planned shifts.', 'Overtime nobody planned for lands on the payroll at the end of the month.', 'The manager rebuilds next week\\'s rota on a Sunday evening.'] },\n      { p: 'None of this is anyone\\'s fault. It is what happens when the rota lives in a spreadsheet and a lot of phone calls.' },\n      { p: 'Here is a small exercise. Think of the last four weeks in one home. Roughly how many hours of cover did you arrange at short notice, and what did they cost? Multiply by the number of homes you run. That is your own figure, and it is worth knowing.' },\n      { p: `A shared rota that staff can see on their phones, with swap requests that the manager approves in a tap, takes most of those phone calls away. That is what Sample Rota Co is for.` },\n      { p: 'If you would like to see how it would look on one of your own rotas, you can pick a time here:' },\n      { link: { text: 'See it on your own rota', url: bookUrl } },\n    ],\n  },\n  3: {\n    subject: 'What the first month looks like for three care homes',\n    blocks: [\n      { p: `Hello ${name},` },\n      { p: 'Here is what the first month usually looks like for a care group with three homes.' },\n      { ul: ['Week one: we load in your staff, roles and shift patterns. Each home manager checks their own rota and tells us what is missing.', 'Week two: staff get the app, see their shifts and can ask to swap. The manager still builds the rota, but nobody is ringing round to confirm it.', 'Week three: the first sickness cover request goes out through the app instead of by phone. Managers see who is free and qualified, and approve a swap in a tap.', 'Week four: you look at planned hours against hours worked across all three homes in one place, perhaps for the first time.'] },\n      { p: 'The manager\\'s week changes most. The Sunday evening rebuild becomes a quick check, and the phone calls become the exception.' },\n      { p: 'If you would like to talk through what this would look like in your homes, you can book a time here:' },\n      { link: { text: 'Book a short call', url: bookUrl } },\n    ],\n  },\n  4: {\n    subject: 'Shall we try it on one of your own rotas?',\n    blocks: [\n      { p: `Hello ${name},` },\n      { p: `This is the last email in this short series, so I will keep it simple. If rotas are still taking more of your week than they should${company ? ' at ' + company : ''}, I would be glad to show you how Sample Rota Co works.` },\n      { p: 'The demo takes 20 minutes. We use one of your real rotas, with the names changed, so you see your own shift patterns and not a made up example. You are welcome to bring your home manager along as well, as they will be the ones using it every day.' },\n      { link: { text: 'Choose a time for a demo', url: bookUrl } },\n      { p: 'If now is not the right time, that is fine. You will not hear from us again unless you ask. Thank you for reading, and I hope the guide helps either way.' },\n    ],\n  },\n};\n\nconst tpl = emails[step];\nif (!tpl) throw new Error('Build Email: nurture_step must be 1 to 4, got ' + c.nurture_step);\n\nconst footerText = `You are getting this because you asked for our rota guide or got in touch about rotas. Stop these emails: ${unsubUrl}\\nRead our privacy notice: ${privacyUrl}`;\nconst sign = [fromName, str(S.postalAddress)].filter(Boolean);\n\nconst text_body = [\n  ...tpl.blocks.map((b) => b.p ? b.p : b.ul ? b.ul.map((x) => '* ' + x).join('\\n') : b.link ? b.link.text + ': ' + b.link.url : b.note),\n  `Best wishes,\\n${fromName}`,\n  sign.join('\\n') + '\\n\\n' + footerText,\n].join('\\n\\n');\n\nconst pS = 'margin:0 0 16px 0;';\nconst html_body = '<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#222222;max-width:600px;\">' +\n  tpl.blocks.map((b) => b.p ? `<p style=\"${pS}\">${esc(b.p)}</p>`\n    : b.ul ? `<ul style=\"margin:0 0 16px 0;padding-left:20px;\">${b.ul.map((x) => `<li style=\"margin-bottom:6px;\">${esc(x)}</li>`).join('')}</ul>`\n    : b.link ? `<p style=\"${pS}\"><a href=\"${esc(b.link.url)}\" style=\"display:inline-block;background:#1a6b5a;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:4px;\">${esc(b.link.text)}</a></p>`\n    : `<p style=\"${pS}background:#fff3cd;border:1px solid #e0c36a;padding:10px;\">${esc(b.note)}</p>`).join('') +\n  `<p style=\"${pS}\">Best wishes,<br>${esc(fromName)}</p>` +\n  `<p style=\"margin:24px 0 0 0;font-size:13px;color:#666666;border-top:1px solid #dddddd;padding-top:12px;\">${esc(sign.join(', '))}<br><br>` +\n  `You are getting this because you asked for our rota guide or got in touch about rotas. <a href=\"${esc(unsubUrl)}\" style=\"color:#666666;\">Stop these emails</a> or read our <a href=\"${esc(privacyUrl)}\" style=\"color:#666666;\">privacy notice</a>.</p></div>`;\n\n// Next date: London calendar day plus the gap, rolled off weekends, stored as midnight UTC ms.\nconst nextStep = step + 1;\nconst completed = nextStep >= 5;\nlet next_date = '';\nif (!completed) {\n  const gap = gaps[step] !== undefined ? gaps[step] : 4;\n  const today = (typeof $now !== 'undefined' && $now ? $now : DateTime.now()).setZone('Europe/London').startOf('day');\n  let d = today.plus({ days: gap });\n  if (weekdaysOnly && d.weekday >= 6) d = d.plus({ days: 8 - d.weekday });\n  next_date = String(DateTime.utc(d.year, d.month, d.day).toMillis());\n}\n\nreturn [{ json: {\n  ...c,\n  to: c.email,\n  subject: tpl.subject,\n  text_body,\n  html_body,\n  unsubscribe_url: unsubUrl,\n  next_step: nextStep,\n  next_date,\n  new_status: completed ? 'completed' : 'active',\n} }];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "1d7c8c10-f54c-4b7f-9203-aeb641a8d3e3",
+      "name": "Send Nurture Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1920,
+        180
+      ],
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "emailFormat": "both",
+        "fromEmail": "={{ $('Settings').first().json.fromName }} <{{ $('Settings').first().json.fromEmail }}>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "text": "={{ $json.text_body }}",
+        "html": "={{ $json.html_body }}",
+        "options": {
+          "replyTo": "={{ $('Settings').first().json.replyTo }}"
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_SMTP_CREDENTIAL",
+          "name": "SMTP account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "7a263ab4-aa20-4967-a578-edf52ebd739b",
+      "name": "Advance Step",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        2160,
+        180
+      ],
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $('Build Email').item.json.to }}",
+        "additionalFields": {
+          "customPropertiesUi": {
+            "customPropertiesValues": [
+              {
+                "property": "nurture_step",
+                "value": "={{ $('Build Email').item.json.next_step }}"
+              },
+              {
+                "property": "nurture_next_date",
+                "value": "={{ $('Build Email').item.json.next_date }}"
+              },
+              {
+                "property": "nurture_last_sent",
+                "value": "={{ $now.toMillis() }}"
+              },
+              {
+                "property": "nurture_status",
+                "value": "={{ $('Build Email').item.json.new_status }}"
+              }
+            ]
+          }
+        }
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_HUBSPOT_CREDENTIAL",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "id": "fc8d4901-4605-4c79-b48d-e01b293d5842",
+      "name": "Mark Send Failed",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        2160,
+        320
+      ],
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $('Build Email').item.json.to }}",
+        "additionalFields": {
+          "customPropertiesUi": {
+            "customPropertiesValues": [
+              {
+                "property": "nurture_status",
+                "value": "send_failed"
+              }
+            ]
+          }
+        }
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_HUBSPOT_CREDENTIAL",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "id": "4f2ac13f-a535-47af-b796-8d367f054d6f",
+      "name": "Mark Stopped",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        1680,
+        440
+      ],
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $json.email }}",
+        "additionalFields": {
+          "customPropertiesUi": {
+            "customPropertiesValues": [
+              {
+                "property": "nurture_status",
+                "value": "={{ $json.stop_reason }}"
+              },
+              {
+                "property": "nurture_next_date",
+                "value": ""
+              }
+            ]
+          }
+        }
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_HUBSPOT_CREDENTIAL",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "id": "91e5f127-40ce-430d-a3ce-f9aa3a82317a",
+      "name": "Skipped, Not Due",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        640
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "420efc3c-39d3-4450-bdc3-bcb3d3f7b61d",
+      "name": "Unsubscribe Link",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        800
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "nurture-unsubscribe",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "ae002c22-a04b-453d-99e5-2b03c09b3f51",
+      "name": "Find Contact to Unsubscribe",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        240,
+        800
+      ],
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "search",
+        "returnAll": false,
+        "limit": 1,
+        "filterGroupsUi": {
+          "filterGroupsValues": [
+            {
+              "filtersUi": {
+                "filterValues": [
+                  {
+                    "propertyName": "email|string",
+                    "operator": "EQ",
+                    "value": "={{ $json.query.email }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "properties": [
+            "unsubscribe_token",
+            "email"
+          ]
+        }
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_HUBSPOT_CREDENTIAL",
+          "name": "HubSpot account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e8a2532d-0eb6-47d6-9d96-786719b3c6b4",
+      "name": "Token Matches?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        480,
+        800
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ada806e8-587c-46e1-b7cd-317ec8c8a893",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "bccc8c28-2cd5-4b21-a9ab-2fab124d54a2",
+              "leftValue": "={{ $json.properties?.unsubscribe_token }}",
+              "rightValue": "={{ $('Unsubscribe Link').first().json.query.token }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "49c7a910-f5b4-4865-a475-ca3f1c854e77",
+              "leftValue": "={{ $json.properties?.unsubscribe_token }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6a2f93ab-cd9a-4a54-92cf-35168140cd32",
+      "name": "Mark Unsubscribed",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        720,
+        700
+      ],
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $json.properties.email }}",
+        "additionalFields": {
+          "customPropertiesUi": {
+            "customPropertiesValues": [
+              {
+                "property": "email_permission",
+                "value": "unsubscribed"
+              },
+              {
+                "property": "nurture_status",
+                "value": "unsubscribed"
+              },
+              {
+                "property": "nurture_step",
+                "value": "0"
+              },
+              {
+                "property": "nurture_next_date",
+                "value": ""
+              }
+            ]
+          }
+        }
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_HUBSPOT_CREDENTIAL",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "id": "66b720a4-b963-4bcb-9532-4eb335ae2a63",
+      "name": "Reply Unsubscribed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        960,
+        700
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Unsubscribed</title></head><body><p>You are off our list.</p></body></html>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "4f5ffbd9-f18d-406c-aa89-da18bf7def84",
+      "name": "Reply Bad Link",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        860
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Bad link</title></head><body><p>This link is not valid. Please email <a href=\"mailto:hello@example.co.uk\">hello@example.co.uk</a> and we will sort it out.</p></body></html>",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "83eb95a2-0829-478c-95b6-56a285426b11",
+      "name": "Sticky Note 6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -380
+      ],
+      "parameters": {
+        "content": "## Nurture emails\n\nSends up to four short emails over about two weeks to warm and cold leads, once a day at 9am. Contacts who reply, book a demo, unsubscribe or become hot are stopped. Each contact is updated in HubSpot after every email.\n\n## Set up in 10 steps\n1. Run Workflow 1 first so the nurture fields exist.\n2. Paste your HubSpot private app access token into the HubSpot account credential.\n3. Add the mail server details as the SMTP account credential.\n4. Open Settings and set the sender name, sender address, postal address, privacy page and demo link.\n5. Set unsubscribeBaseUrl to the production address of the Unsubscribe Link webhook.\n6. Check that nurtureGapsDays matches Workflow 1.\n7. In HubSpot, set one test contact to a nurture date of today and a step of 1.\n8. Run the workflow by hand and check the email that arrives.\n9. Open an unsubscribe link and check the thank you page.\n10. Turn the workflow on.",
+        "height": 440,
+        "width": 560,
+        "color": 4
+      }
+    },
+    {
+      "id": "f3d0784a-6162-4d16-9812-e3c618814295",
+      "name": "Sticky Note 7",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -380
+      ],
+      "parameters": {
+        "content": "## Settings\n\nChange numbers and wording here only. The postal address is shown in every email.\n\nnurtureGapsDays and stopOnLifecycle are JSON lists, so keep the square brackets. The todayEndMs field works out the end of today in London time. Do not type over it.",
+        "height": 340,
+        "width": 440,
+        "color": 4
+      }
+    },
+    {
+      "id": "5dfb7eaf-0381-481a-add1-db2b1a0320a0",
+      "name": "Sticky Note 8",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        -380
+      ],
+      "parameters": {
+        "content": "## Privacy and visibility\n\nEvery email has the sender identity, a postal address, a working unsubscribe link and a link to the privacy notice. Contacts who need consent are never emailed.\n\nSales can stop a contact by setting sales feedback or moving the lifecycle stage. HubSpot free only logs replies when a sales mailbox is connected, so set sales feedback when you speak to someone.",
+        "height": 340,
+        "width": 440,
+        "color": 4
+      }
+    },
+    {
+      "id": "3e9a6c42-8d17-4b5f-a0e2-61c4b7d9f853",
+      "name": "Cap Emails Per Run",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        840,
+        460
+      ],
+      "parameters": {
+        "maxItems": "={{ Number($('Settings').first().json.maxPerRun) || 100 }}"
+      }
+    }
+  ],
+  "connections": {
+    "Daily at 9am": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Find Due Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Due Contacts": {
+      "main": [
+        [
+          {
+            "node": "Split Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Contacts": {
+      "main": [
+        [
+          {
+            "node": "Cap Emails Per Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Contacts": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Check Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Contact": {
+      "main": [
+        [
+          {
+            "node": "What To Do?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What To Do?": {
+      "main": [
+        [
+          {
+            "node": "Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Stopped",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skipped, Not Due",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email": {
+      "main": [
+        [
+          {
+            "node": "Send Nurture Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Nurture Email": {
+      "main": [
+        [
+          {
+            "node": "Advance Step",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Send Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Advance Step": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Send Failed": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Stopped": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skipped, Not Due": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unsubscribe Link": {
+      "main": [
+        [
+          {
+            "node": "Find Contact to Unsubscribe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Contact to Unsubscribe": {
+      "main": [
+        [
+          {
+            "node": "Token Matches?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Matches?": {
+      "main": [
+        [
+          {
+            "node": "Mark Unsubscribed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Bad Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Unsubscribed": {
+      "main": [
+        [
+          {
+            "node": "Reply Unsubscribed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cap Emails Per Run": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/London",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  }
+}

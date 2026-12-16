@@ -1,0 +1,332 @@
+{
+  "name": "3 Monthly Scoring Review",
+  "active": false,
+  "nodes": [
+    {
+      "id": "1b29eb26-e727-4066-92ef-9fdc037682ee",
+      "name": "First of the Month",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "monthsInterval": 1,
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cc7aeaec-7a9b-4f42-accd-3bdbc9298201",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "162fb15d-27f9-442a-96da-9cc169433393",
+              "name": "founderEmail",
+              "value": "founder@example.co.uk",
+              "type": "string"
+            },
+            {
+              "id": "25c60e57-a548-4918-8cf3-f7a58d6494fd",
+              "name": "salesLeadEmail",
+              "value": "sales@example.co.uk",
+              "type": "string"
+            },
+            {
+              "id": "1c2dc283-6c53-4ad3-9119-c7aa64945938",
+              "name": "fromEmail",
+              "value": "hello@example.co.uk",
+              "type": "string"
+            },
+            {
+              "id": "8f9539b2-4865-4380-b555-5352c2cba21b",
+              "name": "slaHours",
+              "value": 8,
+              "type": "number"
+            },
+            {
+              "id": "934f3f8e-a2cf-4b7a-b313-e0ccdfb0e1ac",
+              "name": "minGroupSize",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "4e0eb772-b60c-48e0-be74-9a95da10843f",
+              "name": "maxContacts",
+              "value": 2000,
+              "type": "number"
+            },
+            {
+              "id": "645cb411-ad1b-41b6-83a6-d69cd7ba57c5",
+              "name": "hotThresholdShown",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "9748ff78-27fb-4324-a833-c9862ade6236",
+              "name": "warmThresholdShown",
+              "value": 35,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "4669975c-01ec-473e-b143-eae92f3fb922",
+      "name": "Work Out Last Month",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Work Out Last Month. Expects: nothing (uses the current time in London).\n// Returns: { start_ms, end_ms, month_label } as strings (start inclusive, end exclusive), label like \"November 2026\".\nconst now = (typeof $now !== 'undefined' && $now ? $now : DateTime.now()).setZone('Europe/London');\nconst thisMonth = now.startOf('month');\nconst lastMonth = thisMonth.minus({ months: 1 }).startOf('month');\nreturn [{ json: {\n  start_ms: String(lastMonth.toMillis()),\n  end_ms: String(thisMonth.toMillis()),\n  month_label: lastMonth.setLocale('en-GB').toFormat('LLLL yyyy'),\n} }];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "f72d982f-d169-4784-9456-1012b15d76ef",
+      "name": "Find Last Month's Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [ { filters: [ { propertyName: 'lead_scored_at', operator: 'GTE', value: String($('Work Out Last Month').first().json.start_ms) }, { propertyName: 'lead_scored_at', operator: 'LT', value: String($('Work Out Last Month').first().json.end_ms) } ] } ], properties: [\"lead_tier\",\"lead_score\",\"lead_source_type\",\"sales_feedback\",\"score_override\",\"lead_scored_at\",\"notes_last_contacted\",\"lifecyclestage\",\"demo_held\"], limit: 100 }) }}",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "body",
+                    "name": "after",
+                    "value": "={{ $response.body.paging?.next?.after }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.paging }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20
+            }
+          }
+        }
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_HUBSPOT_CREDENTIAL",
+          "name": "HubSpot account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "eaea3f63-352c-4dea-9c6d-11c772cd1f9f",
+      "name": "Split Leads",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1e87df43-2343-48a8-a826-9ac200e222d5",
+      "name": "Build Review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Build Review. Expects: all items from Split Leads (HubSpot contacts {id, properties}); empty items are ignored.\n// Returns: { subject, html } for the monthly scoring review email.\nconst S = $('Settings').first().json;\nconst month = $('Work Out Last Month').first().json.month_label;\nconst num = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };\nconst minGroup = num(S.minGroupSize, 10);\nconst sla = num(S.slaHours, 8);\nconst str = (v) => (v === null || v === undefined ? '' : String(v).trim());\nconst esc = (v) => str(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst toMs = (v) => { const s = str(v); if (!s) return null; const n = /^\\d+$/.test(s) ? Number(s) : Date.parse(s); return Number.isFinite(n) ? n : null; };\nconst pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) + '%' : 'n/a');\nconst subject = 'Lead scoring review: ' + month;\nconst th = 'text-align:left;padding:6px 10px;border-bottom:2px solid #999999;';\nconst td = 'padding:6px 10px;border-bottom:1px solid #dddddd;';\nconst wrap = (inner) => `<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222222;max-width:720px;\">${inner}</div>`;\n\nconst leads = $input.all().map((i) => (i.json && (i.json.properties || i.json.fields || (i.json.id ? i.json : null))) || null).filter((p) => p && typeof p === 'object');\nif (!leads.length) {\n  return [{ json: { subject, html: wrap(`<p>No leads were scored in ${esc(month)}. Check the intake workflow.</p>`) } }];\n}\n\nconst fb = (p) => str(p.sales_feedback).toLowerCase();\nconst group = (key, names) => {\n  const g = {};\n  names.forEach((n) => { g[n] = []; });\n  leads.forEach((p) => { const k = str(p[key]).toLowerCase() || 'unknown'; (g[k] = g[k] || []).push(p); });\n  return Object.entries(g).filter(([, v]) => v.length);\n};\nconst tierName = { hot: 'Hot', warm: 'Warm', cold: 'Cold', excluded: 'Excluded', unknown: 'Unknown' };\nconst srcName = { guide_download: 'Guide download', demo_request: 'Demo request', event: 'Event', referral: 'Referral', unknown: 'Unknown' };\n\nconst row = (label, arr) => {\n  const good = arr.filter((p) => fb(p) === 'good').length;\n  const bad = arr.filter((p) => fb(p) === 'bad').length;\n  const marked = good + bad;\n  const rate = marked < minGroup ? 'too few to judge' : pct(good, marked);\n  return `<tr><td style=\"${td}\">${esc(label)}</td><td style=\"${td}\">${arr.length}</td><td style=\"${td}\">${good}</td><td style=\"${td}\">${bad}</td><td style=\"${td}\">${arr.length - marked}</td><td style=\"${td}\">${rate}</td><td style=\"${td}\">${pct(marked, arr.length)}</td></tr>`;\n};\nconst table = (title, groups, names) => `<h3 style=\"margin:20px 0 6px 0;\">${title}</h3><table style=\"border-collapse:collapse;width:100%;\"><tr>` +\n  ['Group', 'Leads', 'Good', 'Bad', 'Not marked', 'Good rate', 'Marked by sales'].map((h) => `<th style=\"${th}\">${h}</th>`).join('') + '</tr>' +\n  groups.map(([k, v]) => row(names[k] || k, v)).join('') + '</table>';\n\nconst allMarked = leads.filter((p) => ['good', 'bad'].includes(fb(p))).length;\nconst hot = leads.filter((p) => str(p.lead_tier).toLowerCase() === 'hot');\nconst hotGood = hot.filter((p) => fb(p) === 'good').length;\nconst hotBad = hot.filter((p) => fb(p) === 'bad').length;\nconst hotMarked = hotGood + hotBad;\n\n// Time to contact for hot leads: only a contact logged after the lead was scored counts.\nconst hours = [];\nhot.forEach((p) => {\n  const s = toMs(p.lead_scored_at), c = toMs(p.last_contacted ?? p.notes_last_contacted);\n  if (s !== null && c !== null && c > s) hours.push((c - s) / 3600000);\n});\nhours.sort((a, b) => a - b);\nconst avg = hours.length ? hours.reduce((a, b) => a + b, 0) / hours.length : 0;\nconst mid = hours.length ? (hours.length % 2 ? hours[(hours.length - 1) / 2] : (hours[hours.length / 2 - 1] + hours[hours.length / 2]) / 2) : 0;\nconst inSla = hours.filter((h) => h <= sla).length;\nconst never = hot.length - hours.length;\nconst r1 = (n) => (Math.round(n * 10) / 10);\n\nconst demoYes = leads.filter((p) => str(p.demo_held).toLowerCase() === 'yes');\nlet demoText;\nif (demoYes.length) {\n  const won = demoYes.filter((p) => str(p.lifecyclestage).toLowerCase() === 'customer').length;\n  demoText = `${won} of ${demoYes.length} leads with a demo held became customers (${pct(won, demoYes.length)}).` + (demoYes.length < minGroup ? ' That is too few to judge.' : '');\n} else {\n  const customers = leads.filter((p) => str(p.lifecyclestage).toLowerCase() === 'customer');\n  const byTier = group('lead_tier', ['hot', 'warm', 'cold']).map(([k, v]) => `${tierName[k] || k}: ${v.filter((p) => str(p.lifecyclestage).toLowerCase() === 'customer').length}`).join(', ');\n  demoText = `Demo counts are not tracked, so there is no demo to customer rate. ${customers.length} of these leads are now customers (${byTier}).`;\n}\n\nconst coldGood = leads.filter((p) => str(p.lead_tier).toLowerCase() === 'cold' && fb(p) === 'good').length;\nconst overrides = leads.filter((p) => str(p.score_override)).length;\nlet hotBadLine = `${hotBad} of ${hot.length} hot leads were marked bad`;\nconst badHot = hot.filter((p) => fb(p) === 'bad');\nif (badHot.length) {\n  const counts = {};\n  badHot.forEach((p) => { const k = str(p.lead_source_type).toLowerCase() || 'unknown'; counts[k] = (counts[k] || 0) + 1; });\n  const [topK, topN] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];\n  if (topN * 2 > badHot.length) hotBadLine += `; most were from the source \"${(srcName[topK] || topK).toLowerCase()}\"`;\n}\n\nconst html = wrap(\n  `<h2 style=\"margin:0 0 8px 0;\">Lead scoring review: ${esc(month)}</h2>` +\n  `<p>${leads.length} ${leads.length === 1 ? 'lead was' : 'leads were'} scored. Sales marked ${allMarked} of them good or bad (${pct(allMarked, leads.length)}). This is the figure to watch first, because the rest is only as good as the marking.</p>` +\n  table('By tier', group('lead_tier', ['hot', 'warm', 'cold', 'excluded']), tierName) +\n  table('By source', group('lead_source_type', ['guide_download', 'demo_request', 'event', 'referral']), srcName) +\n  '<p style=\"color:#666666;\">Rates are noisy when the numbers are small. Groups with fewer than ' + minGroup + ' marked leads show \"too few to judge\".</p>' +\n  '<h3 style=\"margin:20px 0 6px 0;\">Hot leads that sales agreed with</h3>' +\n  `<p>${hotGood} of ${hot.length} hot leads were marked good (${pct(hotGood, hot.length)}).` + (hotMarked < minGroup ? ' Too few are marked to judge this yet.' : '') + '</p>' +\n  '<h3 style=\"margin:20px 0 6px 0;\">Time to contact hot leads</h3>' +\n  (hot.length\n    ? `<p>Median ${hours.length ? r1(mid) + ' hours' : 'n/a'}, average ${hours.length ? r1(avg) + ' hours' : 'n/a'}. ${inSla} of ${hot.length} hot leads were contacted within ${sla} hours (${pct(inSla, hot.length)}). ${never} never contacted.</p>`\n    : '<p>There were no hot leads this month.</p>') +\n  '<p style=\"color:#666666;\">\"Last contacted\" is the last call, email or meeting HubSpot has logged, so it can be later than the first contact.</p>' +\n  '<h3 style=\"margin:20px 0 6px 0;\">Demo to customer rate</h3>' + `<p>${esc(demoText)}</p>` +\n  '<h3 style=\"margin:20px 0 6px 0;\">Are the rules working?</h3>' +\n  `<p>${esc(hotBadLine)}.</p><p>${coldGood} cold ${coldGood === 1 ? 'lead was' : 'leads were'} marked good, which means the rules missed ${coldGood === 1 ? 'it' : 'them'}.</p><p>${overrides} ${overrides === 1 ? 'score was' : 'scores were'} changed by a person.</p>` +\n  `<p style=\"margin-top:20px;color:#666666;\">Thresholds in use: hot at ${esc(S.hotThresholdShown)} points, warm at ${esc(S.warmThresholdShown)}.</p>`\n);\nreturn [{ json: { subject, html } }];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "006711ac-9fc7-42f1-8e6d-2cfc087a1425",
+      "name": "Email Review",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "emailFormat": "html",
+        "fromEmail": "={{ $('Settings').first().json.fromEmail }}",
+        "toEmail": "={{ $('Settings').first().json.founderEmail }}, {{ $('Settings').first().json.salesLeadEmail }}",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_SMTP_CREDENTIAL",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "id": "e642844a-3e5f-4220-96cf-5ad72869ff18",
+      "name": "Sticky Note 9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -380
+      ],
+      "parameters": {
+        "content": "## Monthly scoring review\n\nOn the first of each month this looks back at last month's scored leads and emails a short review to the founder and the sales lead. It shows counts, good and bad marks, contact speed and which rules may need changing.\n\n## Set up in 10 steps\n1. Run Workflows 1 and 2 for a few weeks so leads get feedback.\n2. Paste your HubSpot private app access token into the HubSpot account credential.\n3. Add the mail server details as the SMTP account credential.\n4. Set founderEmail, salesLeadEmail and fromEmail in Settings.\n5. Copy the current thresholds from Workflow 1 into hotThresholdShown and warmThresholdShown.\n6. Set slaHours to the same day window you use in working hours.\n7. Run the workflow by hand.\n8. Check that the counts in the email match HubSpot.\n9. Change rules in Workflow 1 only when the review shows a clear pattern.\n10. Turn the workflow on.",
+        "height": 440,
+        "width": 560,
+        "color": 4
+      }
+    },
+    {
+      "id": "c9e34991-f58a-4d1e-b585-eab10806bc6a",
+      "name": "Sticky Note 10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -380
+      ],
+      "parameters": {
+        "content": "## Settings\n\nChange numbers here only. Groups with fewer marked leads than minGroupSize show \"too few to judge\", so the rates are not over read.\n\nThe two threshold fields are copies for display only. Change the real values in Workflow 1.",
+        "height": 340,
+        "width": 440,
+        "color": 4
+      }
+    },
+    {
+      "id": "dc090dab-6fea-4436-a38a-a2d42797e60d",
+      "name": "Sticky Note 11",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        -380
+      ],
+      "parameters": {
+        "content": "## Privacy and visibility\n\nThe review is for the founder and the sales lead. It shows groups and counts, not a verdict on any one person.\n\nCounts are noisy at small numbers, so read the rates with care. The review also shows how many leads have feedback at all, because the review is only as good as that feedback.",
+        "height": 340,
+        "width": 440,
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "First of the Month": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Work Out Last Month",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work Out Last Month": {
+      "main": [
+        [
+          {
+            "node": "Find Last Month's Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Last Month's Leads": {
+      "main": [
+        [
+          {
+            "node": "Split Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Leads": {
+      "main": [
+        [
+          {
+            "node": "Build Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Review": {
+      "main": [
+        [
+          {
+            "node": "Email Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/London",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  }
+}
